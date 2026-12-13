@@ -51,6 +51,25 @@ tests/                     pytest
 - 前提是 **TWS 当时处于登录状态**，否则脚本记录错误后退出（退出码 2）。日志在 `data/logs/update_daily.log`。
 - 改股票池：编辑 `config/settings.yaml` 的 `default_universe`，新标的下次运行时自动全量首拉。
 
+## 模拟盘流程（ETF 趋势模型）
+
+英国零售账户买不了美国注册的 ETF（缺 KID），所以策略股票池用伦敦上市、英镑计价的 UCITS ETF
+（`config/settings.yaml` 的 `strategy_universe`）。下单只连模拟盘：端口 7497 且账户号以 D 开头，否则拒绝。
+
+```bash
+IB_PORT=7497 IB_CLIENT_ID=12 python scripts/update_universe.py   # 拉 / 更新股票池日线（第一次加 --duration "8 Y"）
+python scripts/fetch_fx.py GBPUSD                                # 汇率参考价（欧洲央行日线，可选）
+python scripts/backtest_etf_trend.py                             # 以英镑计、按整股、带佣金和滑点的回测
+python scripts/paper_rebalance.py --capital 50000                # 只看调仓计划
+python scripts/paper_rebalance.py --capital 50000 --submit       # 在模拟账户下限价单
+```
+
+- 模型 `strategy/etf_trend.py`：月末只持有过去 6 个月上涨的 ETF，按波动率倒数加权，单只上限 40%。参数没有调过，用来跑通流程。
+- 成本 `costs.py`：伦敦 ETF 佣金 0.05%、每单最低 £1、滑点 3 bp（假设值，要用真实成交回报校准）；另有美股预设。
+- 回测和下单共用 `trading/plan.py` 的订单规则（整股、最小交易额、留 1% 现金）。
+- TWS 模拟盘要设置：全局配置 → API → 设置（启用套接字客户端、端口 7497、取消只读）；API → 预防（勾选跳过委托单预防设置）。
+  模拟账户没有行情订阅，市价单会被拒，所以一律用限价单。
+
 ## 下一步路线
 
 数据层（多周期、增量更新、基本面/期权链） → 因子研究 → 回测框架 → paper 交易。

@@ -13,3 +13,12 @@ history:
   bar_size: "1 day"
   what_to_show: "TRADES"
   use_rth: true
+
+# 策略用的股票池：伦敦上市、英镑计价的 UCITS ETF（英国零售账户买不了美国注册的 ETF，缺 KID）。
+# price_scale：报价单位换成英镑要乘的系数（按便士报价的是 0.01）。conId / tick 来自 IBKR 合约详情（2026-12-13）。
+strategy_universe:
+  - {symbol: VUSA, name: "标普 500 (Vanguard, 分红型)",        currency: GBP, exchange: LSEETF, conId: 107968728, price_scale: 1.0,  proxy_for: SPY}
+  - {symbol: EQQQ, name: "纳斯达克 100 (Invesco, 分红型)",      currency: GBP, exchange: LSEETF, conId: 35628280,  price_scale: 0.01, proxy_for: QQQ}
+  - {symbol: R2SC, name: "罗素 2000 (SPDR)",                    currency: GBP, exchange: LSEETF, conId: 159310437, price_scale: 1.0,  proxy_for: IWM}
+  - {symbol: IDTG, name: "美国 20 年+国债, 英镑对冲 (iShares)", currency: GBP, exchange: LSEETF, conId: 392849703, price_scale: 1.0,  proxy_for: TLT}
+  - {symbol: SGLN, name: "实物黄金 (iShares)",                  currency: GBP, exchange: LSEETF, conId: 86656185,  price_scale: 0.01, proxy_for: GLD}
