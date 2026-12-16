@@ -9,6 +9,7 @@ import argparse
 import sys
 
 from ibkr_quant import universe
+from ibkr_quant.config import SETTINGS
 from ibkr_quant.strategy.etf_trend import target_weights
 from ibkr_quant.trading import paper
 
@@ -21,7 +22,9 @@ args = ap.parse_args()
 
 insts = universe.by_symbol()
 closes = universe.closes_base("GBP")
-weights = target_weights(closes)
+_cfg = SETTINGS.get("strategy", {}); _mdl = _cfg.get("model", {})
+_mkw = dict(lookback=int(_mdl.get("lookback", 126)), vol_window=int(_mdl.get("vol_window", 60)), cap=float(_mdl.get("cap", 0.40)))
+weights = target_weights(closes, **_mkw)
 print(f"数据截至 {closes.index[-1].date()}；目标权重 {weights.round(3).to_dict()}")
 
 try:
@@ -33,7 +36,7 @@ try:
         symbols = list(closes.columns)
         held = paper.current_shares(ib, symbols)
         working = paper.working_shares(ib, symbols)
-        plan = paper.plan_orders(weights, closes.iloc[-1], held + working, capital)
+        plan = paper.plan_orders(weights, closes.iloc[-1], held + working, capital, min_trade=float(_cfg.get("min_trade", 200)), cash_buffer=float(_cfg.get("cash_buffer", 0.01)))
         plan.insert(3, "working", working)
         print(f"模拟账户 {ib.managedAccounts()}，净值 {nlv:,.0f} {ccy}，策略资金 {capital:,.0f} {ccy}（held 已含未成交挂单）")
         print(plan.round(2).to_string())

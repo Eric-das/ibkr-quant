@@ -11,7 +11,7 @@ src/ibkr_quant/
   config.py                读取设置
   ibkr_client.py           连接 TWS 的 with ib_session() as ib
   data/fetch.py            拉历史 K 线 -> DataFrame
-  data/store.py            Parquet 本地存储（data/raw/<bar>/<SYMBOL>.parquet）
+  db.py                    PostgreSQL 读写（bars 表，唯一的行情存储）
   analysis/returns.py      收益、波动、Sharpe、最大回撤
 scripts/
   test_connection.py       第一步：能不能连上
@@ -99,4 +99,4 @@ python scripts/paper_rebalance.py --capital 50000 --submit       # 在模拟账�
 - `python scripts/load_parquet_to_db.py` 把 data/raw 的 Parquet 全部灌进库。
 - 设为开机自启：`brew services start postgresql@17`；命令行工具加进 PATH：
   `echo 'export PATH="/opt/homebrew/opt/postgresql@17/bin:$PATH"' >> ~/.zshrc`
-- 分层：Parquet 是原始落地层，PostgreSQL 是查询/研究层。
+- 行情只存 PostgreSQL（2026-12-16 起统一，不再写 Parquet）。`load_parquet_to_db.py` 是把历史遗留的 data/raw Parquet 一次性灌库的迁移工具。

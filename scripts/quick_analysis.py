@@ -5,12 +5,12 @@ import matplotlib.pyplot as plt
 
 from ibkr_quant.analysis.returns import simple_returns, summary
 from ibkr_quant.config import PROCESSED_DIR, SETTINGS
-from ibkr_quant.data.store import load_closes
+from ibkr_quant.db import read_closes
 
 
 def main() -> None:
     symbols = sys.argv[1:] or SETTINGS.get("default_universe", [])
-    closes = load_closes(symbols).dropna()
+    closes = read_closes(symbols).ffill(limit=5).dropna()
     print(summary(closes).round(4))
 
     nav = (1 + simple_returns(closes)).cumprod()

@@ -38,6 +38,9 @@ logging.getLogger("ib_async").setLevel(logging.WARNING)
 
 cfg = SETTINGS.get("strategy", {})
 capital = float(cfg.get("capital", 50_000))
+mdl = cfg.get("model", {})
+mkw = dict(lookback=int(mdl.get("lookback", 126)), vol_window=int(mdl.get("vol_window", 60)), cap=float(mdl.get("cap", 0.40)))
+min_trade = float(cfg.get("min_trade", 200)); cash_buffer = float(cfg.get("cash_buffer", 0.01))
 insts = universe.by_symbol()
 symbols = list(insts)
 today = pd.Timestamp.now(tz="UTC")
@@ -64,12 +67,12 @@ try:
         target = ledger.latest_target()
         due = etf_trend.signal_date_due(closes.index, today)
         if due is not None and (target is None or pd.Timestamp(target["asof"]) < due.tz_localize(None).normalize()):
-            w = etf_trend.target_weights(closes)
+            w = etf_trend.target_weights(closes, **mkw)
             tid = ledger.save_target(due, capital, w, note="月末信号")
             log(f"[2-3 信号/组合] 新目标（信号日 {due.date()}）：{w.round(3).to_dict()}")
             target = ledger.latest_target()
         elif target is None and args.init:
-            w = etf_trend.target_weights(closes)
+            w = etf_trend.target_weights(closes, **mkw)
             ledger.save_target(closes.index[-1], capital, w, note="初始化")
             log(f"[2-3 信号/组合] 初始化目标（数据截至 {closes.index[-1].date()}）：{w.round(3).to_dict()}")
             target = ledger.latest_target()
@@ -84,7 +87,7 @@ try:
 
         # 5 执行（先出计划）
         weights = pd.Series(target["weights"]).reindex(symbols).fillna(0.0)
-        plan = paper.plan_orders(weights, closes.iloc[-1], held + working, float(target["capital"]))
+        plan = paper.plan_orders(weights, closes.iloc[-1], held + working, float(target["capital"]), min_trade=min_trade, cash_buffer=cash_buffer)
         plan.insert(3, "working", working)
         log(f"[5 执行] 目标（信号日 {target['asof']}，资金 {target['capital']:,.0f}）对应的计划：\n{plan.round(2).to_string()}")
         if (plan["delta"] == 0).all():

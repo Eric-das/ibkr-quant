@@ -23,11 +23,18 @@ strategy_universe:
   - {symbol: IDTG, name: "美国 20 年+国债, 英镑对冲 (iShares)", currency: GBP, exchange: LSEETF, conId: 392849703, price_scale: 1.0,  proxy_for: TLT}
   - {symbol: SGLN, name: "实物黄金 (iShares)",                  currency: GBP, exchange: LSEETF, conId: 86656185,  price_scale: 0.01, proxy_for: GLD}
 
-# 模拟盘策略的运行参数（scripts/run_daily.py 用）
+# 模拟盘策略的运行参数（scripts/run_daily.py、paper_rebalance.py 用）
 strategy:
   capital: 50000          # 策略用多少英镑（模拟账户有约 100 万，只用其中一部分，贴近真实本金）
   limit_buffer_bps: 30    # 限价 = 参考价 ± 这么多
   target_valid_days: 5    # 一次调仓的目标最多追几个自然日，过期就放弃等下个月
+  min_trade: 200          # 调仓金额小于这个数（本位币主单位）就跳过，省小额交易成本
+  cash_buffer: 0.01       # 留这个比例的现金付佣金和滑点
+  ffill_limit: 5          # 某标的停牌/缺数据时，收盘价最多沿用几天前值
+  model:                  # 趋势模型参数（换模型时改这里，不用动代码）
+    lookback: 126         # 趋势回看多少个交易日
+    vol_window: 60        # 波动率窗口（天）
+    cap: 0.40             # 单只目标仓位上限（必须 ≤ risk.max_weight）
 risk:
   max_data_age_days: 4    # 最新一根日线距今超过这么多自然日就拒绝下单（周末、假日留余量）
   max_daily_move: 0.15    # 任一标的最新一天涨跌超过这个幅度就拒绝下单（多半是坏数据）

@@ -32,22 +32,29 @@ def by_symbol() -> dict[str, Instrument]:
     return {i.symbol: i for i in instruments()}
 
 
-def raw_closes() -> pd.DataFrame:
-    """库里的原始收盘价（交易所报价单位）。"""
+def _raw_closes() -> pd.DataFrame:
+    """内部用：库里的原始收盘价（交易所报价单位，未对齐、未 ffill）。
+    不要直接喂给 signals / 策略——各标的交易日历不同会留下 NaN。用 closes_base()。"""
     return read_closes([i.symbol for i in instruments()])
 
 
-def closes_base(base: str = "GBP") -> pd.DataFrame:
-    """换成账户本位币主单位的收盘价。目前股票池全是英镑计价，只需处理便士报价。"""
-    raw = raw_closes()
+def closes_base(base: str = "GBP", ffill_limit: int | None = None) -> pd.DataFrame:
+    """策略唯一的行情入口：换成账户本位币主单位、按统一日历对齐、短缺口前值填充的收盘价。
+    目前股票池全是英镑计价，只处理便士报价。ffill_limit 控制某标的停牌/缺数据时最多沿用几天前值，
+    默认读 config 的 strategy.ffill_limit（没配就 5）。"""
+    if ffill_limit is None:
+        ffill_limit = int(SETTINGS.get("strategy", {}).get("ffill_limit", 5))
+    raw = _raw_closes()
+    missing = [i.symbol for i in instruments() if i.symbol not in raw.columns]
+    if missing:
+        raise RuntimeError(f"库里没有这些标的的行情：{missing}；先运行 scripts/update_universe.py")
     out = {}
     for i in instruments():
         if i.currency != base:
             raise NotImplementedError(f"{i.symbol} 以 {i.currency} 计价，还没接汇率换算")
-        if i.symbol in raw:
-            out[i.symbol] = raw[i.symbol] * i.price_scale
+        out[i.symbol] = raw[i.symbol] * i.price_scale
     df = pd.DataFrame(out).dropna(how="all")
-    return df.ffill(limit=5)          # 个别标的某天没成交：沿用前一天收盘价
+    return df.ffill(limit=ffill_limit)          # 个别标的某天没成交：沿用前一天收盘价
 
 
 def update(ib, duration: str | None = None) -> dict[str, str]:

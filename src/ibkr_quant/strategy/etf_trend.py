@@ -15,10 +15,8 @@ NAME = "etf_trend"
 
 
 def target_weights(closes: pd.DataFrame, lookback: int = 126, vol_window: int = 60, cap: float = 0.40) -> pd.Series:
-    """用 closes 最后一行之前（含）的数据算目标权重。数据不够时该标的权重为 0。"""
-    closes = closes.dropna(how="all")
-    if len(closes) <= max(lookback, vol_window):
-        return pd.Series(0.0, index=closes.columns)
+    """= 信号（signals.trend）+ 组合构建（portfolio.inverse_vol_long_only），这里只做编排。
+    历史不足由两个子函数各自处理：signals.trend 返回 NaN、portfolio 返回 0。换信号改 signals，换配仓改 portfolio。"""
     return portfolio.inverse_vol_long_only(signals.trend(closes, lookback), closes, vol_window, cap)
 
 

@@ -1,4 +1,4 @@
-"""每日增量更新：只拉数据库里最后一根 K 线之后的部分，写入 Parquet + PostgreSQL。
+"""每日增量更新：只拉数据库里最后一根 K 线之后的部分，写入 PostgreSQL。
 
 用法：
     python scripts/update_daily.py              # settings.yaml 里的 default_universe
@@ -21,7 +21,6 @@ import pandas as pd
 from ibkr_quant.config import DATA_DIR, SETTINGS
 from ibkr_quant.data.contracts import resolve
 from ibkr_quant.data.fetch import historical_bars
-from ibkr_quant.data.store import save_bars
 from ibkr_quant.db import init_db, last_ts, upsert_bars
 from ibkr_quant.ibkr_client import ib_session
 
@@ -94,7 +93,6 @@ def main() -> int:
                     log.warning("%s: 没拿到数据", s)
                     failed.append(s)
                     continue
-                save_bars(df, s, a.bar)
                 n = upsert_bars(df, s, a.bar)
                 new = df.index[-1].date()   # IBKR 返回 tz-naive，库里是 tz-aware，按日期比
                 log.info("%s: 写入 %d 行，最新 %s%s", s, n, new,
