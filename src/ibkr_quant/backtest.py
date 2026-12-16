@@ -46,9 +46,10 @@ def stats(ret: pd.Series) -> dict:
 
 def run_shares(closes: pd.DataFrame, weight_fn: Callable[[pd.DataFrame], pd.Series],
                rebalance_dates: pd.DatetimeIndex, capital: float, costs=None,
-               min_trade: float = 200.0, initial_cost: float = 0.0) -> pd.DataFrame:
-    """按股数回测，和模拟盘下单用同一套规则：整股、最小交易额、信号次日收盘成交。
+               min_trade: float = 200.0, cash_buffer: float = 0.01, initial_cost: float = 0.0) -> pd.DataFrame:
+    """按股数回测，和模拟盘下单用同一套规则：整股、最小交易额、留现金缓冲、信号次日收盘成交。
     closes、capital、成本都用同一币种（账户本位币）。initial_cost：入金时的一次性成本（如换汇）。
+    min_trade、cash_buffer 要和实盘(config.strategy)传一致，两边口径才对齐。
 
     返回每日 DataFrame：nav、ret、cash、各项成本、n_orders、各标的股数。
     """
@@ -67,7 +68,7 @@ def run_shares(closes: pd.DataFrame, weight_fn: Callable[[pd.DataFrame], pd.Seri
         if pending is not None:
             nav_now = cash + float((shares * px.fillna(0)).sum())
             tradable = px.notna()
-            plan = plan_orders(pending[tradable], px[tradable], shares[tradable], nav_now, min_trade)
+            plan = plan_orders(pending[tradable], px[tradable], shares[tradable], nav_now, min_trade, cash_buffer)
             for sym, d in plan["delta"].items():
                 if d == 0:
                     continue

@@ -1,5 +1,6 @@
-"""交易成本模型。数字是 IBKR 公开费率表（Fixed 定价）的近似，实际以成交回报为准：
-模拟盘有了真实成交后，用回报里的佣金和成交价校准这里的参数。
+"""交易成本模型。数字是 IBKR 公开费率表的近似，实际以成交回报为准。
+参数的唯一入口是 config/settings.yaml 的 costs 块（见 configured()）：回测和复盘都从那里取，
+校准时改配置一处即可，两边同步。注意 IBKR 模拟盘佣金回传为 0，校准佣金要等真实账户成交或月结单。
 
 每笔成交的成本 = 佣金 + 监管费（只有美股卖出）+ 滑点。
 - 佣金 = max(每股费 × 股数, 比例 × 成交额)，再夹在 [最低, 成交额 × 上限比例] 之间。
@@ -16,7 +17,9 @@
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, fields
+
+from .config import SETTINGS
 
 
 @dataclass(frozen=True)
@@ -50,7 +53,25 @@ class Costs:
         return max(amount * self.fx_commission_bps / 1e4, self.fx_commission_min) + amount * self.fx_spread_bps / 1e4
 
 
-US = Costs(commission_per_share=0.005, commission_min=1.0, commission_max_pct=0.01,
-           sell_fee_pct=27.8e-6, sell_fee_per_share=0.000166, sell_fee_per_share_max=8.30, slippage_bps=1.0)
-LSE = Costs(commission_pct=0.0005, commission_min=1.0, slippage_bps=3.0)   # 最低 £1（阶梯定价；用户 2026-12-13 定）
+# 代码内的兜底值（config 缺失时用）。配置在 config/settings.yaml 的 costs 块，是校准的唯一入口。
+_FALLBACK = {
+    "us": dict(commission_per_share=0.005, commission_min=1.0, commission_max_pct=0.01,
+               sell_fee_pct=27.8e-6, sell_fee_per_share=0.000166, sell_fee_per_share_max=8.30, slippage_bps=1.0),
+    "lse": dict(commission_pct=0.0005, commission_min=1.0, slippage_bps=3.0),   # 最低 £1（阶梯定价；用户 2026-12-13 定）
+}
+
+
+def configured(name: str) -> Costs:
+    """按名字（lse / us）建成本模型：先取代码兜底值，再用 config 的 costs.<name> 覆盖。"""
+    valid = {f.name for f in fields(Costs)}
+    params = dict(_FALLBACK.get(name, {}))
+    params.update(SETTINGS.get("costs", {}).get(name, {}))
+    bad = set(params) - valid
+    if bad:
+        raise ValueError(f"costs.{name} 里有 Costs 不认识的字段：{sorted(bad)}")
+    return Costs(**params)
+
+
+US = configured("us")
+LSE = configured("lse")
 ZERO = Costs()

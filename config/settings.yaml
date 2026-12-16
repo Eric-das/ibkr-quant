@@ -40,3 +40,20 @@ risk:
   max_daily_move: 0.15    # 任一标的最新一天涨跌超过这个幅度就拒绝下单（多半是坏数据）
   max_weight: 0.45        # 单只目标仓位上限（模型上限 40% 加一点余量）
   max_orders: 10
+
+# 交易成本假设：回测(backtest)和复盘(paper_report)共用这一套。
+# 有了真实成交回报后，就校准这里的数字——改一处，回测和复盘同时跟着变。
+# 注意：IBKR 模拟盘佣金回传为 0，无法用模拟成交校准佣金，要等真实账户成交或月结单。
+costs:
+  lse:                    # 伦敦上市的英镑 ETF（当前股票池）
+    commission_pct: 0.0005      # 成交额的 0.05%
+    commission_min: 1.0         # 每单最低 £1（IBKR 阶梯定价）
+    slippage_bps: 3.0           # UCITS ETF 价差较宽，先按 3 bp（待校准）
+  us:                     # 美股 / 美国 ETF
+    commission_per_share: 0.005
+    commission_min: 1.0
+    commission_max_pct: 0.01
+    sell_fee_pct: 0.0000278     # 美股卖出监管费
+    sell_fee_per_share: 0.000166
+    sell_fee_per_share_max: 8.30
+    slippage_bps: 1.0

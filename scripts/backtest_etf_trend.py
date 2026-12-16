@@ -5,8 +5,15 @@
 import pandas as pd
 
 from ibkr_quant import backtest, universe
+from ibkr_quant.config import SETTINGS
 from ibkr_quant.costs import LSE, ZERO
 from ibkr_quant.strategy.etf_trend import month_end_dates, target_weights
+
+# 和实盘(config.strategy)用同一套口径：模型参数、最小交易额、现金缓冲
+_cfg = SETTINGS.get("strategy", {}); _mdl = _cfg.get("model", {})
+_mkw = dict(lookback=int(_mdl.get("lookback", 126)), vol_window=int(_mdl.get("vol_window", 60)), cap=float(_mdl.get("cap", 0.40)))
+_min_trade = float(_cfg.get("min_trade", 200)); _cash_buffer = float(_cfg.get("cash_buffer", 0.01))
+_weights = lambda c: target_weights(c, **_mkw)
 
 closes = universe.closes_base("GBP")
 me = month_end_dates(closes.index)
@@ -20,8 +27,8 @@ bench = {"买入持有 VUSA": backtest.stats(r.loc[start:, "VUSA"]),
 
 rows = []
 for capital in (10_000, 50_000, 200_000, 1_000_000):
-    gross = backtest.run_shares(closes, target_weights, me, capital, costs=ZERO)
-    net = backtest.run_shares(closes, target_weights, me, capital, costs=LSE)
+    gross = backtest.run_shares(closes, _weights, me, capital, costs=ZERO, min_trade=_min_trade, cash_buffer=_cash_buffer)
+    net = backtest.run_shares(closes, _weights, me, capital, costs=LSE, min_trade=_min_trade, cash_buffer=_cash_buffer)
     g, n = backtest.stats(gross.loc[start:, "ret"]), backtest.stats(net.loc[start:, "ret"])
     tot = net[["commission", "slippage"]].sum()
     rows.append({"本金£": capital, "年化(无成本)": g["ann_return"], "年化(扣成本)": n["ann_return"],
@@ -37,4 +44,4 @@ print(pd.DataFrame(bench).T.round(3).to_string())
 yr = pd.DataFrame({"模型(£5万,扣成本)": ref.loc[start:, "ret"], "VUSA": r.loc[start:, "VUSA"]}).fillna(0)
 print("\n分年收益:")
 print(((1 + yr).groupby(yr.index.year).prod() - 1).round(3).to_string())
-print("\n最新目标权重:", target_weights(closes).round(3).to_dict(), "数据截至", closes.index[-1].date())
+print("\n最新目标权重:", _weights(closes).round(3).to_dict(), "数据截至", closes.index[-1].date())

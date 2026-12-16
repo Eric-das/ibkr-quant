@@ -35,6 +35,7 @@ f["ref_price"] = f["perm_id"].map(ref)
 f["slippage_bps"] = f["sign"] * (f["price"] / f["ref_price"] - 1) * 1e4
 f["model_commission"] = [LSE.trade(sh * sg, px * sc)["commission"] for sh, sg, px, sc in zip(f["shares"], f["sign"], f["price"], f["scale"])]
 print("\n== 成交 ==")
+print("（model_commission 和下面的“回测假设”都取自 config 的 costs.lse，与 backtest 同一套口径；校准改那里）")
 print(f[["ts", "symbol", "side", "shares", "price", "value", "commission", "model_commission", "slippage_bps"]].round(3).to_string(index=False))
 tot = f["value"].sum()
 print(f"\n成交额 £{tot:,.0f}；真实佣金 £{f['commission'].sum():,.2f}（{f['commission'].sum() / tot * 1e4:.1f} bp），"
