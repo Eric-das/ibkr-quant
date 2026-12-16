@@ -72,3 +72,39 @@ def test_round_to_tick_direction():
     assert paper.round_to_tick(104.8137, 0.0025, up=True) == pytest.approx(104.815)
     assert paper.round_to_tick(104.8137, 0.0025, up=False) == pytest.approx(104.8125)
     assert paper.round_to_tick(50155.0, 1.0, up=True) == 50155.0
+
+
+def test_signal_and_portfolio_are_separable():
+    from ibkr_quant import portfolio
+    from ibkr_quant.strategy import signals
+    c = _closes()
+    s = signals.trend(c)
+    assert s["UP"] > 0 > s["DOWN"]
+    assert portfolio.inverse_vol_long_only(s, c, cap=0.4).equals(target_weights(c, cap=0.4))
+    ew = portfolio.equal_weight(s, c)
+    assert ew["UP"] == ew["DOWN"] == 0.5
+
+
+def test_signal_date_due_only_after_month_is_over():
+    from ibkr_quant.strategy.etf_trend import signal_date_due
+    idx = pd.date_range("2026-11-02", "2026-11-30", freq="B", tz="UTC")
+    assert signal_date_due(idx, pd.Timestamp("2026-11-30", tz="UTC")) is None
+    assert signal_date_due(idx, pd.Timestamp("2026-12-01", tz="UTC")) == idx[-1]
+
+
+def _plan(weights, closes, capital):
+    return paper.plan_orders(weights, closes.iloc[-1], pd.Series(0.0, index=closes.columns), capital)
+
+
+def test_risk_checks_pass_and_fail():
+    from ibkr_quant import risk
+    c = _closes()
+    w = target_weights(c)
+    today = c.index[-1] + pd.Timedelta(days=1)
+    assert risk.pre_trade_checks(c, w, _plan(w, c, 50_000), 50_000, today) == []
+    stale = risk.pre_trade_checks(c, w, _plan(w, c, 50_000), 50_000, today + pd.Timedelta(days=10))
+    assert any("过期" in p for p in stale)
+    bad = c.copy(); bad.iloc[-1, 0] *= 1.5
+    assert any("跳变" in p for p in risk.pre_trade_checks(bad, w, _plan(w, bad, 50_000), 50_000, today))
+    heavy = pd.Series({"UP": 0.9, "DOWN": 0.0})
+    assert any("上限" in p for p in risk.pre_trade_checks(c, heavy, _plan(heavy, c, 50_000), 50_000, today))

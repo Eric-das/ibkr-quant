@@ -70,6 +70,23 @@ python scripts/paper_rebalance.py --capital 50000 --submit       # 在模拟账�
 - TWS 模拟盘要设置：全局配置 → API → 设置（启用套接字客户端、端口 7497、取消只读）；API → 预防（勾选跳过委托单预防设置）。
   模拟账户没有行情订阅，市价单会被拒，所以一律用限价单。
 
+### 流水线结构（每天一条命令）
+
+`python scripts/run_daily.py`（加 `--submit` 才下单）依次执行，模块之间只传固定格式的东西，任何一块都能单独换：
+
+| 步骤 | 模块 | 输入 → 输出 |
+|---|---|---|
+| 1 数据 | `universe.py`、`db.py` | TWS → 干净的价格表 |
+| 2 信号 | `strategy/signals.py` | 价格表 → 每只标的一个分数 |
+| 3 组合构建 | `portfolio.py` | 分数 → 目标权重 |
+| 4 风控 | `risk.py` | 目标权重 + 订单计划 → 通过 / 拒绝（项目根目录放一个 `HALT` 文件可一键停单） |
+| 5 执行 | `trading/plan.py`、`trading/paper.py` | 目标 − 持仓 → 限价单 |
+| 6 记账 | `ledger.py` | 目标、订单、成交、账户快照 → PostgreSQL |
+| 7 复盘 | `scripts/paper_report.py` | 真实成本和净值 vs 回测假设 |
+
+回测（`backtest.py`）就是用历史数据把 2、3、5 步重放一遍，和实盘共用同一套信号、配仓和订单规则。
+定时运行：`bash scripts/launchd/install_paper.sh`（工作日 08:30，需要 TWS 用模拟账户登录着）。
+
 ## 下一步路线
 
 数据层（多周期、增量更新、基本面/期权链） → 因子研究 → 回测框架 → paper 交易。

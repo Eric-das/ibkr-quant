@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.ibkr-quant.paper-daily</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>/Users/yuwenhui/Projects/ibkr-quant/.venv/bin/python</string>
+        <string>/Users/yuwenhui/Projects/ibkr-quant/scripts/run_daily.py</string>
+        <string>--submit</string>
+    </array>
+    <key>WorkingDirectory</key>
+    <string>/Users/yuwenhui/Projects/ibkr-quant</string>
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>PATH</key>
+        <string>/opt/homebrew/bin:/usr/bin:/bin</string>
+    </dict>
+    <!-- 周一到周五 08:30 伦敦时间（伦敦开盘后半小时）。需要 TWS 用模拟账户登录着；没开就记一行日志退出。
+         只会连模拟盘（端口 7497、账户号 D 开头），连到别的会拒绝。Mac 休眠错过的话下次唤醒时补跑一次。 -->
+    <key>StartCalendarInterval</key>
+    <array>
+        <dict><key>Weekday</key><integer>1</integer><key>Hour</key><integer>8</integer><key>Minute</key><integer>30</integer></dict>
+        <dict><key>Weekday</key><integer>2</integer><key>Hour</key><integer>8</integer><key>Minute</key><integer>30</integer></dict>
+        <dict><key>Weekday</key><integer>3</integer><key>Hour</key><integer>8</integer><key>Minute</key><integer>30</integer></dict>
+        <dict><key>Weekday</key><integer>4</integer><key>Hour</key><integer>8</integer><key>Minute</key><integer>30</integer></dict>
+        <dict><key>Weekday</key><integer>5</integer><key>Hour</key><integer>8</integer><key>Minute</key><integer>30</integer></dict>
+    </array>
+    <key>StandardOutPath</key>
+    <string>/Users/yuwenhui/Projects/ibkr-quant/data/logs/paper-daily.out.log</string>
+    <key>StandardErrorPath</key>
+    <string>/Users/yuwenhui/Projects/ibkr-quant/data/logs/paper-daily.err.log</string>
+</dict>
+</plist>

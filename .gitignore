@@ -14,3 +14,4 @@ data/processed/*
 # misc
 .DS_Store
 data/logs/*
+HALT

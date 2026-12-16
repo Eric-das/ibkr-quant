@@ -48,3 +48,22 @@ def closes_base(base: str = "GBP") -> pd.DataFrame:
             out[i.symbol] = raw[i.symbol] * i.price_scale
     df = pd.DataFrame(out).dropna(how="all")
     return df.ffill(limit=5)          # 个别标的某天没成交：沿用前一天收盘价
+
+
+def update(ib, duration: str | None = None) -> dict[str, str]:
+    """用已连接的 ib 把股票池日线补进 PostgreSQL。返回 {symbol: 最新日期}。"""
+    from .data.fetch import historical_bars
+    from .db import init_db, last_ts, upsert_bars
+
+    init_db()
+    out = {}
+    for inst in instruments():
+        dur = duration or ("8 Y" if last_ts(inst.symbol) is None else "3 M")
+        df = historical_bars(ib, inst.contract(), duration=dur, bar_size="1 day", what_to_show="TRADES")
+        if df.empty:
+            out[inst.symbol] = "没有数据"
+            continue
+        df = df[df["close"] > 0]
+        upsert_bars(df, inst.symbol)
+        out[inst.symbol] = str(df.index[-1].date())
+    return out

@@ -87,9 +87,10 @@ def tick_size(ib: IB, inst: Instrument, price: float) -> float:
     return float(tick)
 
 
-def submit(ib: IB, plan: pd.DataFrame, insts: dict[str, Instrument], buffer_bps: float = 30.0) -> list:
-    """先卖后买，限价单。plan 的 price 是本位币主单位；下单价换回交易所报价单位（便士等）。"""
-    trades = []
+def submit(ib: IB, plan: pd.DataFrame, insts: dict[str, Instrument], buffer_bps: float = 30.0) -> list[dict]:
+    """先卖后买，限价单。plan 的 price 是本位币主单位；下单价换回交易所报价单位（便士等）。
+    返回每张订单的记录（含 trade 对象，稍后可读最新状态）。"""
+    out = []
     for sym, row in plan.sort_values("delta").iterrows():
         qty = int(row["delta"])
         if qty == 0:
@@ -98,5 +99,24 @@ def submit(ib: IB, plan: pd.DataFrame, insts: dict[str, Instrument], buffer_bps:
         ref = float(row["price"]) / inst.price_scale
         buy = qty > 0
         limit = round_to_tick(ref * (1 + (buffer_bps if buy else -buffer_bps) / 1e4), tick_size(ib, inst, ref), up=buy)
-        trades.append(ib.placeOrder(inst.contract(), LimitOrder("BUY" if buy else "SELL", abs(qty), limit, tif="DAY")))
-    return trades
+        trade = ib.placeOrder(inst.contract(), LimitOrder("BUY" if buy else "SELL", abs(qty), limit, tif="DAY"))
+        out.append({"symbol": sym, "action": trade.order.action, "quantity": abs(qty), "limit_price": limit,
+                    "ref_price": ref, "price_scale": inst.price_scale, "trade": trade})
+    return out
+
+
+def collect_fills(ib: IB, symbols: list[str]) -> list[dict]:
+    """TWS 里能查到的成交（当天的；所以每天都要同步一次）连同佣金回报。"""
+    rows = []
+    for f in ib.reqExecutions():
+        if f.contract.symbol not in symbols:
+            continue
+        cr = f.commissionReport
+        has_cr = cr is not None and cr.execId
+        rows.append({"exec_id": f.execution.execId, "ts": f.execution.time, "account": f.execution.acctNumber,
+                     "symbol": f.contract.symbol, "side": f.execution.side, "shares": float(f.execution.shares),
+                     "price": float(f.execution.price), "currency": f.contract.currency, "exchange": f.execution.exchange,
+                     "order_id": f.execution.orderId, "perm_id": f.execution.permId,
+                     "commission": float(cr.commission) if has_cr else None,
+                     "commission_currency": cr.currency if has_cr else None})
+    return rows
