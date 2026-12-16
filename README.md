@@ -2,6 +2,8 @@
 
 数据分析项目，数据源 Interactive Brokers（TWS API），后续逐步扩展成量化研究/回测项目。
 
+> **日常怎么跑、怎么判断正常/坏了、怎么急停 → 看 [OPERATING.md](OPERATING.md)（运维手册，操作者视角）。**
+
 ## 目录
 
 ```
